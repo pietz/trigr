@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>trigr — Make your AI agent autonomous</title>
+<meta name="description" content="trigr wakes your AI agent on schedules, events, and messages — so it works while you're away.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0a0a0f;
+  --bg-raised: #111119;
+  --bg-code: #12121a;
+  --border: #1e1e2a;
+  --border-subtle: #16161f;
+  --text: #e8e6e3;
+  --text-dim: #8a8a9a;
+  --text-muted: #5a5a6a;
+  --accent: #d4a843;
+  --accent-glow: rgba(212, 168, 67, 0.15);
+  --accent-dim: #b8922e;
+  --font-serif: 'DM Serif Display', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --max-w: 1100px;
+  --section-gap: 140px;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.7;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Noise overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 200px 200px;
+}
+
+/* Subtle radial gradient behind hero */
+.hero-glow {
+  position: absolute;
+  top: -200px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 900px;
+  height: 700px;
+  background: radial-gradient(ellipse, rgba(212, 168, 67, 0.06) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+/* Scroll animations */
+.reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ─── Typography ─── */
+h1, h2, h3 { font-family: var(--font-serif); font-weight: 400; }
+h1 { font-size: clamp(2.8rem, 6vw, 4.2rem); line-height: 1.1; letter-spacing: -0.02em; }
+h2 { font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.15; letter-spacing: -0.01em; }
+h3 { font-size: 1.5rem; line-height: 1.3; }
+
+.accent { color: var(--accent); }
+.dim { color: var(--text-dim); }
+
+/* ─── HERO ─── */
+.hero {
+  position: relative;
+  padding: 100px 0 var(--section-gap);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+}
+
+.hero-inner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.hero-text h1 {
+  margin-bottom: 24px;
+}
+
+.hero-sub {
+  font-size: 1.15rem;
+  color: var(--text-dim);
+  max-width: 460px;
+  margin-bottom: 40px;
+  line-height: 1.75;
+}
+
+.hero-buttons {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 28px;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 4px;
+  transition: all 0.25s ease;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--bg);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 24px var(--accent-glow);
+}
+.btn-primary:hover {
+  background: var(--accent-dim);
+  border-color: var(--accent-dim);
+  box-shadow: 0 0 40px rgba(212, 168, 67, 0.25);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover {
+  border-color: var(--text-muted);
+  background: rgba(255,255,255,0.03);
+}
+
+.btn svg { width: 18px; height: 18px; }
+
+/* ─── Terminal ─── */
+.terminal {
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.5), 0 0 1px rgba(255,255,255,0.05);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.8;
+}
+
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.025);
+  border-bottom: 1px solid var(--border);
+}
+.terminal-dot {
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: #2a2a35;
+}
+.terminal-bar-title {
+  flex: 1;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  letter-spacing: 0.03em;
+}
+
+.terminal-body {
+  padding: 20px 20px;
+  min-height: 210px;
+  position: relative;
+}
+
+.terminal-body code {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.t-prompt { color: var(--accent); }
+.t-cmd { color: var(--text); }
+.t-output { color: var(--text-dim); }
+.t-event { color: #6ec8e5; }
+.t-muted { color: var(--text-muted); }
+
+.cursor {
+  display: inline-block;
+  width: 8px;
+  height: 17px;
+  background: var(--accent);
+  vertical-align: text-bottom;
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ─── Problem Section ─── */
+.problem {
+  padding: var(--section-gap) 0;
+}
+
+.problem-text {
+  max-width: 640px;
+  margin-bottom: 64px;
+}
+
+.problem-text p {
+  color: var(--text-dim);
+  margin-top: 20px;
+  font-size: 1.05rem;
+}
+
+.problem-text p strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.problem-text .kicker {
+  color: var(--accent);
+  margin-top: 28px;
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+.comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.comparison-label {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  color: var(--text-muted);
+}
+.comparison-label.active { color: var(--accent); }
+
+.comparison .terminal { font-size: 0.78rem; }
+.comparison .terminal-body { min-height: 240px; padding: 16px; }
+
+.t-timestamp { color: var(--text-muted); }
+.t-gap {
+  color: var(--text-muted);
+  font-style: italic;
+  opacity: 0.5;
+  display: block;
+  padding: 4px 0;
+}
+
+/* ─── Sources Section ─── */
+.sources {
+  padding: var(--section-gap) 0;
+}
+
+.sources h2 {
+  margin-bottom: 64px;
+}
+
+.source-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.source-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 36px 28px;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  position: relative;
+}
+.source-card:hover {
+  border-color: #2a2a3a;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.3);
+}
+
+.source-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 20px;
+  color: var(--accent);
+}
+
+.source-card h3 {
+  margin-bottom: 12px;
+}
+
+.source-card p {
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  margin-bottom: 20px;
+}
+
+.source-card .code-snippet {
+  background: var(--bg-code);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: var(--text-dim);
+  overflow-x: auto;
+}
+.code-snippet .ck { color: var(--accent); }
+.code-snippet .cs { color: #6ec8e5; }
+.code-snippet .cv { color: #a78bfa; }
+.code-snippet .cc { color: var(--text-muted); }
+
+/* ─── Use Cases ─── */
+.usecases {
+  padding: var(--section-gap) 0;
+}
+
+.usecases h2 { margin-bottom: 64px; }
+
+.usecase-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.usecase-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 36px 28px;
+  transition: border-color 0.3s ease;
+}
+.usecase-card:hover { border-color: #2a2a3a; }
+
+.usecase-num {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--accent);
+  margin-bottom: 16px;
+  letter-spacing: 0.05em;
+}
+
+.usecase-card h3 { margin-bottom: 12px; }
+.usecase-card p { color: var(--text-dim); font-size: 0.95rem; }
+
+/* ─── Get Started ─── */
+.getstarted {
+  padding: var(--section-gap) 0;
+}
+
+.getstarted h2 { margin-bottom: 64px; }
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px;
+}
+
+.step-num {
+  font-family: var(--font-serif);
+  font-size: 3rem;
+  color: var(--accent);
+  opacity: 0.25;
+  line-height: 1;
+  margin-bottom: 20px;
+}
+
+.step h3 {
+  margin-bottom: 12px;
+  font-size: 1.25rem;
+}
+
+.step p {
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  margin-bottom: 16px;
+}
+
+.step .code-snippet {
+  background: var(--bg-code);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: var(--text-dim);
+  overflow-x: auto;
+}
+
+/* ─── Details ─── */
+.details {
+  padding: var(--section-gap) 0;
+}
+
+.details h2 { margin-bottom: 64px; }
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px 48px;
+}
+
+.feature {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.feature h3 {
+  font-size: 1.1rem;
+  margin-bottom: 6px;
+}
+
+.feature p {
+  color: var(--text-dim);
+  font-size: 0.92rem;
+}
+
+/* ─── Footer ─── */
+footer {
+  padding: var(--section-gap) 0 80px;
+  text-align: center;
+}
+
+footer h2 {
+  margin-bottom: 32px;
+  font-style: italic;
+}
+
+footer .install-cmd {
+  display: inline-block;
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 32px;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  margin-bottom: 40px;
+}
+footer .install-cmd span { color: var(--accent); }
+
+footer .footer-links {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  font-size: 0.9rem;
+}
+
+footer .footer-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+footer .footer-links a:hover { color: var(--text); }
+
+.separator {
+  width: 48px;
+  height: 1px;
+  background: var(--border);
+  margin: 0 auto 64px;
+}
+
+/* ─── Responsive ─── */
+@media (max-width: 900px) {
+  :root { --section-gap: 100px; }
+
+  .hero-inner {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+  .hero { padding-top: 80px; min-height: auto; }
+
+  .comparison,
+  .source-cards,
+  .usecase-cards,
+  .steps,
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  :root { --section-gap: 80px; }
+  .container { padding: 0 20px; }
+  .hero-buttons { flex-direction: column; }
+  .btn { justify-content: center; }
+}
+</style>
+</head>
+<body>
+
+<!-- ─── HERO ─── -->
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="container">
+    <div class="hero-inner">
+      <div class="hero-text reveal">
+        <h1>Make your AI agent <span class="accent">autonomous.</span></h1>
+        <p class="hero-sub">trigr wakes your AI agent on schedules, events, and messages — so it works while you're away.</p>
+        <div class="hero-buttons">
+          <a href="https://github.com/pietz/trigr" class="btn btn-primary" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.385-1.335-1.755-1.335-1.755-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.694.825.576C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z"/></svg>
+            GitHub
+          </a>
+          <a href="https://pypi.org/project/trigr/" class="btn btn-ghost" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.585 11.692h4.328s2.432.039 2.432-2.35V5.391S16.714 3 11.936 3C7.362 3 7.647 4.983 7.647 4.983l.006 2.055h4.363v.617H5.92S3 7.283 3 11.748s2.548 4.307 2.548 4.307h1.52v-2.073s-.082-2.548 2.507-2.548h.01zm-.262-4.265a.826.826 0 01-.822-.83.826.826 0 01.822-.83.826.826 0 01.823.83.826.826 0 01-.823.83zM14.415 12.308h-4.328s-2.432-.039-2.432 2.35v3.951S7.286 21 12.064 21c4.574 0 4.289-1.983 4.289-1.983l-.006-2.055h-4.363v-.617h6.096S21 16.717 21 12.252s-2.548-4.307-2.548-4.307h-1.52v2.073s.082 2.548-2.507 2.548h-.01zm.262 4.265a.826.826 0 01.822.83.826.826 0 01-.822.83.826.826 0 01-.823-.83.826.826 0 01.823-.83z"/></svg>
+            PyPI
+          </a>
+        </div>
+      </div>
+      <div class="hero-terminal reveal" style="transition-delay: 0.15s;">
+        <div class="terminal">
+          <div class="terminal-bar">
+            <div class="terminal-dot"></div>
+            <div class="terminal-dot"></div>
+            <div class="terminal-dot"></div>
+            <div class="terminal-bar-title">agent — zsh</div>
+          </div>
+          <div class="terminal-body">
+            <code id="hero-term"></code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── PROBLEM ─── -->
+<section class="problem">
+  <div class="container">
+    <div class="problem-text reveal">
+      <h2>Powerful but <span class="accent">passive.</span></h2>
+      <p>Your AI agent can write code, review PRs, and fix bugs. But it only works when you tell it to. Close the terminal, go to a meeting, go to sleep — the agent goes dark.</p>
+      <p>That build that failed at 2am? You'll find out in the morning. That PR sitting open for three days? Nobody reviewed it.</p>
+      <p class="kicker">trigr changes that. It gives your agent the ability to wake up when something happens, without you in the loop.</p>
+    </div>
+    <div class="comparison reveal">
+      <div>
+        <div class="comparison-label">Without trigr</div>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <div class="terminal-dot"></div>
+            <div class="terminal-dot"></div>
+            <div class="terminal-dot"></div>
+          </div>
+          <div class="terminal-body">
+            <code><span class="t-timestamp">09:14</span>  <span class="t-prompt">$</span> <span class="t-cmd">claude "Check if there are any new PRs"</span>
+<span class="t-output">  No new pull requests found.</span>
+<span class="t-gap">                  ···  you go to a meeting  ···</span>
+<span class="t-timestamp">11:02</span>  <span class="t-muted">PR #42 opened by @alex — nobody sees it</span>
+<span class="t-gap">                  ···  lunch  ···</span>
+<span class="t-timestamp">14:30</span>  <span class="t-prompt">$</span> <span class="t-cmd">claude "Any PRs to review?"</span>
+<span class="t-output">  PR #42 has been open for 3 hours.</span>
+<span class="t-gap">                  ···  3 hours wasted  ···</span></code>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="comparison-label active">With trigr</div>
+        <div class="terminal" style="border-color: rgba(212,168,67,0.2);">
+          <div class="terminal-bar">
+            <div class="terminal-dot"></div>
+            <div class="terminal-dot"></div>
+            <div class="terminal-dot"></div>
+          </div>
+          <div class="terminal-body">
+            <code><span class="t-timestamp">09:14</span>  <span class="t-prompt">$</span> <span class="t-cmd">trigr watch</span>
+<span class="t-output">  Waiting for events...</span>
+
+<span class="t-timestamp">11:02</span>  <span class="t-event">[poller:check-prs] New PR: "Refactor auth" (#42)</span>
+<span class="t-output">  → Agent reviews PR, posts 3 comments</span>
+
+<span class="t-timestamp">11:03</span>  <span class="t-prompt">$</span> <span class="t-cmd">trigr watch</span>
+<span class="t-output">  Waiting for events...</span>
+<span class="t-output">  <span class="t-muted">0 hours wasted. You were at lunch.</span></span></code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── THREE SOURCES ─── -->
+<section class="sources">
+  <div class="container">
+    <h2 class="reveal">Three ways to <span class="accent">wake</span> your agent.</h2>
+    <div class="source-cards">
+      <div class="source-card reveal">
+        <svg class="source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
+        <h3>Messages</h3>
+        <p>Direct triggers. Fire an event from another script, a CI pipeline, or the command line.</p>
+        <div class="code-snippet"><span class="ck">$</span> trigr emit <span class="cs">"Deploy finished — run smoke tests"</span>
+
+<span class="ck">$</span> trigr emit <span class="cs">"Follow up on PR #42"</span> <span class="cv">--delay 48h</span></div>
+      </div>
+      <div class="source-card reveal" style="transition-delay: 0.1s;">
+        <svg class="source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        <h3>Cron Jobs</h3>
+        <p>Scheduled recurring tasks. Wake your agent every morning, every hour, or on any cron schedule.</p>
+        <div class="code-snippet"><span class="cc">[[cron]]</span>
+name = <span class="cs">"standup"</span>
+schedule = <span class="cs">"0 9 * * 1-5"</span>
+message = <span class="cs">"Morning standup: summarize</span>
+<span class="cs">  yesterday's PRs and open issues"</span></div>
+      </div>
+      <div class="source-card reveal" style="transition-delay: 0.2s;">
+        <svg class="source-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="5"/>
+          <circle cx="12" cy="12" r="1"/>
+          <line x1="12" y1="3" x2="12" y2="1"/>
+          <line x1="12" y1="23" x2="12" y2="21"/>
+          <line x1="3" y1="12" x2="1" y2="12"/>
+          <line x1="23" y1="12" x2="21" y2="12"/>
+        </svg>
+        <h3>Pollers</h3>
+        <p>Detect changes by running commands at intervals. Only fires when the output changes — built-in deduplication.</p>
+        <div class="code-snippet"><span class="cc">[[poller]]</span>
+name = <span class="cs">"check-prs"</span>
+command = <span class="cs">"gh pr list --json title,number"</span>
+interval = <span class="cv">300</span>  <span class="cc"># every 5 minutes</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── USE CASES ─── -->
+<section class="usecases">
+  <div class="container">
+    <h2 class="reveal">What you can <span class="accent">build.</span></h2>
+    <div class="usecase-cards">
+      <div class="usecase-card reveal">
+        <div class="usecase-num">01</div>
+        <h3>PR reviewer that never sleeps</h3>
+        <p>Poll for new pull requests. When one appears, the agent reviews the code, posts comments, and requests changes — all before you've had your coffee.</p>
+      </div>
+      <div class="usecase-card reveal" style="transition-delay: 0.1s;">
+        <div class="usecase-num">02</div>
+        <h3>Deployment pipeline that closes the loop</h3>
+        <p>CI sends a message when a deploy finishes. The agent runs smoke tests, checks monitoring dashboards, and reports back — or rolls back if something breaks.</p>
+      </div>
+      <div class="usecase-card reveal" style="transition-delay: 0.15s;">
+        <div class="usecase-num">03</div>
+        <h3>Agent that follows up on its own work</h3>
+        <p>The agent fixes a bug and emits a delayed event: "Follow up in 2 hours." Later, it wakes up, checks the fix is still working, and closes the issue.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── GET STARTED ─── -->
+<section class="getstarted">
+  <div class="container">
+    <h2 class="reveal">Get started in <span class="accent">60 seconds.</span></h2>
+    <div class="steps">
+      <div class="step reveal">
+        <div class="step-num">1</div>
+        <h3>Install</h3>
+        <p>No dependencies. One command.</p>
+        <div class="code-snippet"><span class="ck">$</span> uvx trigr init</div>
+      </div>
+      <div class="step reveal" style="transition-delay: 0.1s;">
+        <div class="step-num">2</div>
+        <h3>Configure</h3>
+        <p>Define your pollers and crons in trigr.toml.</p>
+        <div class="code-snippet"><span class="cc">[server]</span>
+port = <span class="cv">9374</span>
+
+<span class="cc">[[poller]]</span>
+name = <span class="cs">"check-prs"</span>
+command = <span class="cs">"gh pr list --json title"</span>
+interval = <span class="cv">300</span></div>
+      </div>
+      <div class="step reveal" style="transition-delay: 0.2s;">
+        <div class="step-num">3</div>
+        <h3>Run</h3>
+        <p>Start watching. Your agent wakes when events arrive.</p>
+        <div class="code-snippet"><span class="ck">$</span> trigr watch
+<span class="t-output">Waiting for events...</span>
+<span class="t-event">[poller:check-prs] New PR opened</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── DETAILS ─── -->
+<section class="details">
+  <div class="container">
+    <h2 class="reveal">Built for <span class="accent">developers.</span></h2>
+    <div class="feature-grid">
+      <div class="feature reveal">
+        <h3>Zero infrastructure</h3>
+        <p>A single binary. No Redis, no Postgres, no Docker. Runs locally with an in-memory queue.</p>
+      </div>
+      <div class="feature reveal">
+        <h3>Stdout protocol</h3>
+        <p>Pollers are just shell commands. If it prints to stdout, it's an event. Use any language, any tool.</p>
+      </div>
+      <div class="feature reveal">
+        <h3>Project-local</h3>
+        <p>Config, PID file, and logs all live in your project directory. No global state, no conflicts.</p>
+      </div>
+      <div class="feature reveal">
+        <h3>Delayed events</h3>
+        <p>Schedule events for the future with --delay. "Follow up in 48 hours" is a first-class operation.</p>
+      </div>
+      <div class="feature reveal">
+        <h3>Deduplication</h3>
+        <p>Pollers only fire when output actually changes. No duplicate alerts, no noise.</p>
+      </div>
+      <div class="feature reveal">
+        <h3>Auth built in</h3>
+        <p>Token-based authentication out of the box. Required when binding to non-localhost addresses.</p>
+      </div>
+      <div class="feature reveal">
+        <h3>No SDK needed</h3>
+        <p>Pure HTTP API. POST to emit, GET to watch. Works with curl, Python, Node — anything.</p>
+      </div>
+      <div class="feature reveal">
+        <h3>Agent-agnostic</h3>
+        <p>Works with Claude Code, Cursor, Codex, or any AI agent that can run shell commands.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FOOTER ─── -->
+<footer>
+  <div class="container">
+    <div class="reveal">
+      <div class="separator"></div>
+      <h2>Your agent was built to work.<br><span class="accent">Let it.</span></h2>
+      <div class="install-cmd"><span>$</span> uvx trigr init</div>
+      <div class="footer-links">
+        <a href="https://github.com/pietz/trigr" target="_blank" rel="noopener">GitHub</a>
+        <span class="dim">&middot;</span>
+        <a href="https://pypi.org/project/trigr/" target="_blank" rel="noopener">PyPI</a>
+        <span class="dim">&middot;</span>
+        <span class="dim">MIT License</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ─── Scroll reveal ───
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      observer.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// ─── Hero terminal animation ───
+const heroTerm = document.getElementById('hero-term');
+
+const lines = [
+  { type: 'prompt', text: '$ trigr watch' },
+  { type: 'output', text: 'Waiting for events...', pause: 2200 },
+  { type: 'event',  text: '[poller:check-prs] New pull request: "Refactor auth module" (#42)', pause: 800 },
+  { type: 'blank' },
+  { type: 'prompt', text: '$ claude "Review PR #42, post comments, then go back to sleep"' },
+  { type: 'output', text: 'Reviewing PR #42...', pause: 1800 },
+  { type: 'output', text: 'Posted 3 comments.', pause: 1000 },
+  { type: 'blank' },
+  { type: 'prompt', text: '$ trigr watch' },
+  { type: 'output', text: 'Waiting for events...', pause: 2500 },
+];
+
+function spanClass(type) {
+  switch(type) {
+    case 'prompt': return 't-cmd';
+    case 'output': return 't-output';
+    case 'event':  return 't-event';
+    default: return '';
+  }
+}
+
+async function sleep(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+async function typeText(container, text, cls, charDelay) {
+  const span = document.createElement('span');
+  span.className = cls;
+  container.appendChild(span);
+
+  const cursor = document.createElement('span');
+  cursor.className = 'cursor';
+  container.appendChild(cursor);
+
+  for (let i = 0; i < text.length; i++) {
+    span.textContent += text[i];
+    // Vary typing speed slightly for realism
+    const jitter = Math.random() * charDelay * 0.6;
+    await sleep(charDelay + jitter);
+  }
+
+  cursor.remove();
+  return span;
+}
+
+async function printLine(container, text, cls) {
+  const span = document.createElement('span');
+  span.className = cls;
+  span.textContent = text;
+  container.appendChild(span);
+  return span;
+}
+
+async function runAnimation() {
+  while (true) {
+    heroTerm.innerHTML = '';
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+
+      if (line.type === 'blank') {
+        heroTerm.appendChild(document.createTextNode('\n'));
+        await sleep(200);
+        continue;
+      }
+
+      if (line.type === 'prompt') {
+        // Type the prompt with typing effect
+        const promptSpan = document.createElement('span');
+        promptSpan.className = 't-prompt';
+        promptSpan.textContent = '$ ';
+        heroTerm.appendChild(promptSpan);
+        const cmd = line.text.slice(2); // remove "$ "
+        await typeText(heroTerm, cmd, 't-cmd', 28);
+        heroTerm.appendChild(document.createTextNode('\n'));
+        await sleep(400);
+      } else if (line.type === 'output') {
+        await printLine(heroTerm, line.text, 't-output');
+        heroTerm.appendChild(document.createTextNode('\n'));
+        await sleep(line.pause || 600);
+      } else if (line.type === 'event') {
+        await printLine(heroTerm, line.text, 't-event');
+        heroTerm.appendChild(document.createTextNode('\n'));
+        await sleep(line.pause || 600);
+      }
+    }
+
+    // Pause at the end with blinking cursor
+    const endCursor = document.createElement('span');
+    endCursor.className = 'cursor';
+    heroTerm.appendChild(endCursor);
+    await sleep(3500);
+    endCursor.remove();
+    await sleep(500);
+  }
+}
+
+runAnimation();
+</script>
+
+</body>
+</html>
